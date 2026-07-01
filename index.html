@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Park Builder Game (Working)</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Inter',sans-serif; background:linear-gradient(135deg,#a8dadc 0%,#e6f7e6 100%); min-height:100vh; display:flex; justify-content:center; align-items:center; padding:20px; overflow:auto; }
+    .game-container { max-width:1300px; width:100%; background:#fff; border-radius:20px; box-shadow:0 15px 40px rgba(0,0,0,.25); overflow:hidden; display:flex; flex-direction:column; }
+    .header { background:linear-gradient(135deg,#388e3c 0%,#1b5e20 100%); color:#fff; padding:25px; text-align:center; border-bottom:2px solid #2e7d32; }
+    .header h1 { font-size:2.8rem; margin-bottom:10px; text-shadow:2px 2px 4px rgba(0,0,0,.3); }
+    .header p { font-size:1.1rem; opacity:.9; }
+    .stats { display:flex; justify-content:center; gap:30px; margin-top:20px; }
+    .stat { background:rgba(255,255,255,.3); padding:12px 25px; border-radius:12px; font-size:1.2rem; font-weight:700; box-shadow:inset 0 2px 5px rgba(0,0,0,.1); }
+    .stat span { color:#FFEB3B; text-shadow:1px 1px 2px rgba(0,0,0,.2); }
+    .main-content { display:flex; flex-wrap:wrap; min-height:650px; }
+    .toolbar { width:280px; background:#f8f8f8; padding:20px; border-right:1px solid #e0e0e0; overflow-y:auto; max-height:650px; flex-shrink:0; }
+    .toolbar h3 { margin-bottom:20px; color:#333; font-size:1.4rem; border-bottom:2px solid #eee; padding-bottom:10px; }
+    .tool-item { display:flex; align-items:center; gap:12px; padding:14px; margin-bottom:10px; background:linear-gradient(145deg,#fff,#f0f0f0); border:1px solid #dcdcdc; border-radius:12px; cursor:grab; transition:.3s; box-shadow:0 4px 10px rgba(0,0,0,.08); user-select:none; -webkit-user-drag:element; }
+    .tool-item:hover { border-color:#66bb6a; transform:translateY(-3px); box-shadow:0 6px 15px rgba(0,0,0,.12); }
+    .tool-icon { width:30px; height:30px; display:flex; align-items:center; justify-content:center; font-size:1.5rem; color:#4CAF50; }
+    .tool-item[data-tool="eraser"] .tool-icon { color:#E53935; }
+    .tool-item.image-tool .tool-icon { font-size:1rem; }
+    .tool-info { flex:1; display:flex; flex-direction:column; }
+    .tool-name { font-weight:700; color:#333; font-size:1.05rem; }
+    .tool-cost { font-size:.95rem; color:#666; }
+    .size-indicator { font-size:.85rem; color:#888; background:#e0e0e0; padding:2px 6px; border-radius:5px; margin-left:auto; }
+    .canvas-container { flex:1; position:relative; background:#d4edda; overflow:hidden; display:flex; justify-content:center; align-items:center; padding:10px; }
+    #gameCanvas { cursor:grab; border:1px solid #ccc; background:#e6ffe6; }
+    #gameCanvas.dragging-active { cursor:grabbing; }
+    #gameCanvas.moving-active { cursor:move; }
+    .controls { position:absolute; top:15px; right:15px; display:flex; flex-direction:column; gap:10px; }
+    .control-btn { background:linear-gradient(145deg,#f0f0f0,#fff); border:1px solid #b2dfdb; color:#00897b; padding:10px 20px; border-radius:10px; cursor:pointer; font-weight:700; font-size:1rem; transition:.3s; box-shadow:0 4px 10px rgba(0,0,0,.08); width:100%; }
+    .control-btn.calculate-btn { background:linear-gradient(145deg,#e0f2f7,#c6e9f1); border-color:#4fc3f7; color:#0288d1; }
+    .control-btn.export-btn { background:linear-gradient(145deg,#e8f5e9,#dcecd0); border-color:#81c784; color:#2e7d32; }
+    .control-btn.rotate-btn { background:linear-gradient(145deg,#fff3e0,#ffe0b2); border-color:#ffb74d; color:#ef6c00; }
+    .control-btn:hover { background:#00897b; color:#fff; box-shadow:0 6px 15px rgba(0,0,0,.12); }
+    .control-btn.calculate-btn:hover { background:#0288d1; }
+    .control-btn.export-btn:hover { background:#2e7d32; }
+    .control-btn.rotate-btn:hover { background:#ef6c00; color:#fff; }
+    .message { position:absolute; bottom:20px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.85); color:#fff; padding:12px 25px; border-radius:25px; font-size:1.1rem; opacity:0; transition:opacity .4s, transform .4s; box-shadow:0 5px 15px rgba(0,0,0,.3); z-index:1000; }
+    .message.show { opacity:1; transform:translateX(-50%) translateY(-10px); }
+    @media (max-width:900px){ .main-content{flex-direction:column; height:auto;} .toolbar{width:100%; max-height:400px; border-right:none; border-bottom:1px solid #e0e0e0;} .canvas-container{flex:none; width:100%; height:500px;} .controls{flex-direction:row; justify-content:center; position:static; margin-top:20px; padding:0 20px;} .control-btn{width:auto; flex:1;} }
+    .custom-modal-overlay{ position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,.6); display:flex; justify-content:center; align-items:center; z-index:2000; opacity:0; visibility:hidden; transition:opacity .3s, visibility .3s; }
+    .custom-modal-overlay.show{ opacity:1; visibility:visible; }
+    .custom-modal{ background:#fff; padding:30px; border-radius:15px; box-shadow:0 10px 30px rgba(0,0,0,.3); text-align:center; max-width:400px; width:90%; transform:translateY(-20px); transition:transform .3s; }
+    .custom-modal-overlay.show .custom-modal{ transform:translateY(0); }
+    .custom-modal h4{ font-size:1.5rem; color:#333; margin-bottom:20px; }
+    .custom-modal-buttons{ display:flex; justify-content:center; gap:15px; }
+    .custom-modal-btn{ padding:10px 25px; border-radius:8px; cursor:pointer; font-weight:700; font-size:1rem; transition:background-color .2s, color .2s; }
+    .custom-modal-btn.confirm{ background:#e53935; color:#fff; border:none; }
+    .custom-modal-btn.confirm:hover{ background:#c62828; }
+    .custom-modal-btn.cancel{ background:#ccc; color:#333; border:none; }
+    .custom-modal-btn.cancel:hover{ background:#bbb; }
+    .custom-image-preview{ width:30px; height:30px; object-fit:cover; border-radius:5px; border:1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <div class="header">
+      <h1><i class="fas fa-tree"></i> Park Builder</h1>
+      <p>Design your dream park and calculate its impact!</p>
+      <div class="stats">
+        <div class="stat">Total Cost: $<span id="totalCost">0</span></div>
+        <div class="stat">Total Happiness: <span id="totalHappiness">0</span></div>
+      </div>
+    </div>
+
+    <div class="main-content">
+      <div class="toolbar">
+        <h3><i class="fas fa-tools"></i> Tools</h3>
+        <div class="tool-item" data-tool="eraser" draggable="true">
+          <div class="tool-icon"><i class="fas fa-eraser"></i></div>
+          <div class="tool-info">
+            <div class="tool-name">Eraser</div>
+            <div class="tool-cost">Remove items (50% refund)</div>
+          </div>
+          <div class="size-indicator">1x1</div>
+        </div>
+
+        <h3 style="margin-top:30px;"><i class="fas fa-star"></i> Attractions & Amenities</h3>
+        <div id="imageBasedTools" class="space-y-3"></div>
+      </div>
+
+      <div class="canvas-container">
+        <canvas id="gameCanvas"></canvas>
+        <div class="controls">
+          <button class="control-btn calculate-btn" onclick="calculateMetrics()"><i class="fas fa-calculator"></i> Calculate Metrics</button>
+          <button class="control-btn rotate-btn" onclick="rotateSelectedItem()"><i class="fas fa-redo"></i> Rotate Selected</button>
+          <button class="control-btn export-btn" onclick="exportParkImage()"><i class="fas fa-download"></i> Export Park Map</button>
+          <button class="control-btn" onclick="clearPark()"><i class="fas fa-trash-alt"></i> Clear All</button>
+        </div>
+        <div id="message" class="message"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="customConfirmModal" class="custom-modal-overlay">
+    <div class="custom-modal">
+      <h4 id="customConfirmMessage"></h4>
+      <div class="custom-modal-buttons">
+        <button class="custom-modal-btn confirm" id="customConfirmYes">Yes</button>
+        <button class="custom-modal-btn cancel" id="customConfirmNo">No</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== Config =====
+    const gridSize = 25; // cells per side
+    const cellSize = 30; // px per cell
+
+    // Place your image files in the SAME folder as this HTML, with these names:
+    const items = {
+      eraser:            { cost:   0, happiness:  0, width: 1, height: 1,           displayName: 'Eraser' },
+      ticketBooth:       { cost:  50, happiness:  5, width: 2, height: 2, imageFile: '1.png',           displayName: 'Ticket Booth' },
+      circusTent:        { cost: 600, happiness: 50, width: 5, height: 4, imageFile: '2.png',           displayName: 'Circus Tent' },
+      rollerCoaster:     { cost:1000, happiness:100, width: 6, height: 3, imageFile: '3.png',           displayName: 'Roller Coaster' },
+      ferrisWheelBig:    { cost: 700, happiness: 70, width: 4, height: 4, imageFile: '4.png',           displayName: 'Ferris Wheel' },
+      amusementArch:     { cost: 200, happiness: 20, width: 5, height: 2, imageFile: '6.png',           displayName: 'Amusement Arch' },
+      popcornStand:      { cost: 100, happiness: 10, width: 2, height: 2, imageFile: '7.png',           displayName: 'Popcorn Stand' },
+      carousel:          { cost: 400, happiness: 60, width: 4, height: 4, imageFile: '8.png',           displayName: 'Carousel' },
+      bench:             { cost:  15, happiness:  3, width: 2, height: 1, imageFile: 'bench.png',       displayName: 'Bench' },
+      fenceH:            { cost:   5, happiness:  0, width: 2, height: 1, imageFile: 'fence.png',       displayName: 'Fence (H)' },
+      fenceV:            { cost:   5, happiness:  0, width: 1, height: 2, imageFile: 'fence.png',       displayName: 'Fence (V)' },
+      fountain:          { cost: 100, happiness: 15, width: 2, height: 2, imageFile: 'fountain.png',    displayName: 'Fountain' },
+      restaurant:        { cost: 300, happiness: 40, width: 3, height: 2, imageFile: 'restaurant.png',  displayName: 'Restaurant' },
+      road:              { cost:   8, happiness: -1, width: 2, height: 1, imageFile: 'road.png',        displayName: 'Road' },
+      roadV:             { cost:   8, happiness: -1, width: 1, height: 2, imageFile: 'road - Copy.png', displayName: 'Vertical Road' },
+      tree:              { cost:  10, happiness:  2, width: 1, height: 1, imageFile: 'tree.png',        displayName: 'Tree' },
+      waterSlide:        { cost: 250, happiness: 30, width: 2, height: 3, imageFile: 'water-slide.png', displayName: 'Water Slide' }
+    };
+
+    // ===== State =====
+    let grid = [];
+    let itemIdCounter = 0;
+    let currentDraggedTool = null;
+    let hoverPreview = { row: -1, col: -1, width: 0, height: 0, isValid: false, isMoving: false };
+    let selectedItemId = null;
+    let movingItemId = null;
+    let startMoveCoords = { row: -1, col: -1 };
+    const loadedImages = {}; // filename -> HTMLImageElement
+
+    // ===== Canvas =====
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = gridSize * cellSize;
+    canvas.height = gridSize * cellSize;
+
+    // ===== Utils =====
+    function showMessage(html, duration = 2000) {
+      const el = document.getElementById('message');
+      el.innerHTML = html; el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), duration);
+    }
+
+    function customConfirm(message) {
+      return new Promise((resolve) => {
+        const overlay = document.getElementById('customConfirmModal');
+        const msg = document.getElementById('customConfirmMessage');
+        const yes = document.getElementById('customConfirmYes');
+        const no = document.getElementById('customConfirmNo');
+        msg.textContent = message; overlay.classList.add('show');
+        const y = () => { overlay.classList.remove('show'); cleanup(); resolve(true); };
+        const n = () => { overlay.classList.remove('show'); cleanup(); resolve(false); };
+        function cleanup(){ yes.removeEventListener('click', y); no.removeEventListener('click', n); }
+        yes.addEventListener('click', y); no.addEventListener('click', n);
+      });
+    }
+
+    // ===== Grid Core =====
+    function initGrid(){
+      grid = Array.from({length:gridSize}, () =>
+        Array.from({length:gridSize}, () => ({ type:'empty', id:null, origin:null, imgSrc:null, width:1, height:1 }))
+      );
+    }
+
+    function canPlace(row,col,width,height,ignoreId=null){
+      if(row<0||col<0||row+height>gridSize||col+width>gridSize) return false;
+      for(let r=row;r<row+height;r++){
+        for(let c=col;c<col+width;c++){
+          if(grid[r][c].type!=='empty' && grid[r][c].id!==ignoreId) return false;
+        }
+      }
+      return true;
+    }
+
+    function placeItem(startRow,startCol,type,imgSrc=null,itemWidth=null,itemHeight=null){
+      const def = items[type]; if(!def) return false;
+      const w = itemWidth||def.width, h=itemHeight||def.height;
+      if(!canPlace(startRow,startCol,w,h)) return false;
+      const newId = ++itemIdCounter;
+      for(let r=startRow;r<startRow+h;r++){
+        for(let c=startCol;c<startCol+w;c++){
+          grid[r][c] = { type, id:newId, origin:{row:startRow,col:startCol}, imgSrc: imgSrc||def.imageFile, width:w, height:h };
+        }
+      }
+      return true;
+    }
+
+    function removeItem(row,col, recalc=true){
+      const cell = grid[row][col]; if(cell.type==='empty') return false;
+      const def = items[cell.type]; const id = cell.id;
+      for(let r=0;r<gridSize;r++) for(let c=0;c<gridSize;c++) if(grid[r][c].id===id) grid[r][c] = { type:'empty', id:null, origin:null, imgSrc:null, width:1, height:1 };
+      showMessage(`Removed ${def.displayName}.`,1500);
+      if(recalc) calculateMetrics();
+      return true;
+    }
+
+    function getItemById(id){
+      for(let r=0;r<gridSize;r++) for(let c=0;c<gridSize;c++) if(grid[r][c].id===id) return grid[r][c];
+      return null;
+    }
+
+    function moveItem(itemId,newRow,newCol){
+      const cell = getItemById(itemId); if(!cell) return false;
+      const w=cell.width,h=cell.height; const r0=cell.origin.row,c0=cell.origin.col;
+      if(!canPlace(newRow,newCol,w,h,itemId)) return false;
+      for(let r=r0;r<r0+h;r++) for(let c=c0;c<c0+w;c++) if(grid[r][c].id===itemId) grid[r][c] = { type:'empty', id:null, origin:null, imgSrc:null, width:1, height:1 };
+      for(let r=newRow;r<newRow+h;r++) for(let c=newCol;c<newCol+w;c++) grid[r][c] = { type:cell.type, id:cell.id, origin:{row:newRow,col:newCol}, imgSrc:cell.imgSrc, width:w, height:h };
+      return true;
+    }
+
+    // ===== Drawing =====
+    function drawItemContent(ctx,x,y,size,itemType,imgSrc,itemWidth,itemHeight){
+      const def = items[itemType]; if(!def) return;
+      if(imgSrc){
+        const img = loadedImages[imgSrc];
+        if(img && img.complete){ ctx.drawImage(img,x,y,size*itemWidth,size*itemHeight); }
+        else {
+          ctx.fillStyle = '#B0C4DE'; ctx.fillRect(x,y,size*itemWidth,size*itemHeight);
+          ctx.strokeStyle='#333'; ctx.strokeRect(x,y,size*itemWidth,size*itemHeight);
+          ctx.fillStyle='#333'; ctx.font=`${size/2}px Inter`; ctx.textAlign='center'; ctx.textBaseline='middle';
+          ctx.fillText('IMG', x+(size*itemWidth/2), y+(size*itemHeight/2));
+        }
+      }
+    }
+
+    function drawGridAndItems(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle='#c8e6c9'; ctx.fillRect(0,0,canvas.width,canvas.height);
+
+      const drawn = new Set();
+      for(let row=0;row<gridSize;row++){
+        for(let col=0;col<gridSize;col++){
+          const cell = grid[row][col]; const x=col*cellSize, y=row*cellSize;
+          if(cell.type!=='empty' && cell.id){
+            const key = `${cell.id}-${cell.origin.row}-${cell.origin.col}`;
+            if(cell.origin.row===row && cell.origin.col===col && !drawn.has(key)){
+              drawItemContent(ctx,x,y,cellSize,cell.type,cell.imgSrc,cell.width,cell.height);
+              drawn.add(key);
+              if(cell.id===selectedItemId){ ctx.strokeStyle='#28a745'; ctx.lineWidth=3; ctx.strokeRect(x,y,cell.width*cellSize,cell.height*cellSize); }
+            }
+          }
+        }
+      }
+
+      // grid lines
+      ctx.strokeStyle='#e0e0e0'; ctx.lineWidth=.5;
+      for(let i=0;i<=gridSize;i++){
+        ctx.beginPath(); ctx.moveTo(i*cellSize,0); ctx.lineTo(i*cellSize,canvas.height); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0,i*cellSize); ctx.lineTo(canvas.width,i*cellSize); ctx.stroke();
+      }
+
+      // hover preview
+      if(hoverPreview.width>0 && hoverPreview.height>0){
+        const px=hoverPreview.col*cellSize, py=hoverPreview.row*cellSize;
+        const pw=hoverPreview.width*cellSize, ph=hoverPreview.height*cellSize;
+        ctx.fillStyle = hoverPreview.isValid ? 'rgba(144,238,144,.5)' : 'rgba(255,99,71,.5)';
+        ctx.fillRect(px,py,pw,ph);
+        ctx.strokeStyle = hoverPreview.isValid ? '#3CB371' : '#DC143C'; ctx.lineWidth=2; ctx.strokeRect(px,py,pw,ph);
+      }
+    }
+
+    // ===== Events =====
+    function globalHandleDragStart(e, toolType, imgSrc){
+      e.dataTransfer.setData('text/plain', toolType);
+      if(imgSrc) e.dataTransfer.setData('imgSrc', imgSrc);
+      currentDraggedTool = { type: toolType, imgSrc };
+      selectedItemId = null;
+      const dragImg = e.target.closest('.tool-item').cloneNode(true);
+      dragImg.style.position='absolute'; dragImg.style.top='-1000px'; dragImg.style.left='-1000px'; dragImg.style.width='80px'; dragImg.style.height='80px'; dragImg.style.opacity='0.8'; dragImg.style.transform='scale(1.2)';
+      document.body.appendChild(dragImg); e.dataTransfer.setDragImage(dragImg,40,40);
+      e.target.addEventListener('dragend',()=>dragImg.remove(),{once:true});
+      canvas.classList.add('dragging-active');
+    }
+
+    document.querySelectorAll('.tool-item').forEach(item=>{
+      item.addEventListener('dragstart',(e)=>globalHandleDragStart(e,item.dataset.tool,item.dataset.imgsrc||null));
+    });
+
+    document.addEventListener('dragend',()=>{
+      currentDraggedTool=null; movingItemId=null;
+      hoverPreview={row:-1,col:-1,width:0,height:0,isValid:false,isMoving:false};
+      drawGridAndItems(); canvas.classList.remove('dragging-active'); canvas.classList.remove('moving-active');
+    });
+
+    canvas.addEventListener('dragover',(e)=>{
+      e.preventDefault(); const rect=canvas.getBoundingClientRect();
+      const col=Math.floor((e.clientX-rect.left)/cellSize); const row=Math.floor((e.clientY-rect.top)/cellSize);
+      let itemToPreview=null, ignoreId=null;
+      if(currentDraggedTool) itemToPreview = items[currentDraggedTool.type];
+      else if(movingItemId){ itemToPreview=getItemById(movingItemId); ignoreId=movingItemId; }
+      if(!itemToPreview) return;
+      const isValid = canPlace(row,col,itemToPreview.width,itemToPreview.height,ignoreId);
+      hoverPreview={row,col,width:itemToPreview.width,height:itemToPreview.height,isValid,isMoving:!!movingItemId};
+      drawGridAndItems();
+    });
+
+    canvas.addEventListener('dragleave',()=>{ hoverPreview={row:-1,col:-1,width:0,height:0,isValid:false,isMoving:false}; drawGridAndItems(); });
+
+    canvas.addEventListener('drop',(e)=>{
+      e.preventDefault(); const rect=canvas.getBoundingClientRect();
+      const col=Math.floor((e.clientX-rect.left)/cellSize); const row=Math.floor((e.clientY-rect.top)/cellSize);
+      if(movingItemId){
+        const cell=getItemById(movingItemId); const def=items[cell.type];
+        if(moveItem(movingItemId,row,col)) showMessage(`Moved ${def.displayName}!`);
+        else showMessage(`Failed to move ${def.displayName}: Area occupied or out of bounds!`,2500);
+        movingItemId=null; selectedItemId=null; canvas.classList.remove('moving-active');
+      } else if(currentDraggedTool){
+        const type=currentDraggedTool.type; const def=items[type]; if(!def) return;
+        if(type==='eraser'){
+          const removed=removeItem(row,col); if(!removed) showMessage('Nothing to erase here!',1500);
+        } else {
+          const imgSrc=currentDraggedTool.imgSrc||null; const placed=placeItem(row,col,type,imgSrc);
+          if(placed){ showMessage(`Placed ${def.displayName}!`); calculateMetrics(); }
+          else showMessage(`Could not place ${def.displayName}: Area is occupied or out of bounds.`,2500);
+        }
+      }
+      hoverPreview={row:-1,col:-1,width:0,height:0,isValid:false,isMoving:false}; currentDraggedTool=null; drawGridAndItems(); canvas.classList.remove('dragging-active');
+    });
+
+    let isDraggingCanvasItem=false;
+    canvas.addEventListener('mousedown',(e)=>{
+      if(currentDraggedTool){
+        const rect=canvas.getBoundingClientRect(); const col=Math.floor((e.clientX-rect.left)/cellSize); const row=Math.floor((e.clientY-rect.top)/cellSize);
+        const type=currentDraggedTool.type; const def=items[type];
+        if(type==='eraser'){ const removed=removeItem(row,col); if(!removed) showMessage('Nothing to erase here!',1500); }
+        else { const placed=placeItem(row,col,type,def.imageFile); if(placed){ showMessage(`Placed ${def.displayName}!`); calculateMetrics(); } else { showMessage(`Could not place ${def.displayName}: Area is occupied or out of bounds.`,2500); } }
+        currentDraggedTool=null; drawGridAndItems(); canvas.classList.remove('dragging-active'); return;
+      }
+      const rect=canvas.getBoundingClientRect(); const col=Math.floor((e.clientX-rect.left)/cellSize); const row=Math.floor((e.clientY-rect.top)/cellSize);
+      if(grid[row] && grid[row][col] && grid[row][col].type!=='empty'){
+        const clicked=grid[row][col]; selectedItemId=clicked.id; movingItemId=clicked.id; startMoveCoords={row:clicked.origin.row,col:clicked.origin.col}; isDraggingCanvasItem=true; canvas.classList.add('moving-active'); drawGridAndItems();
+      } else { selectedItemId=null; drawGridAndItems(); }
+    });
+    canvas.addEventListener('mousemove',(e)=>{
+      if(!isDraggingCanvasItem || !movingItemId) return;
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const col = Math.floor((e.clientX - rect.left) / cellSize);
+      const row = Math.floor((e.clientY - rect.top) / cellSize);
+      const cell = getItemById(movingItemId);
+      if (cell) {
+        hoverPreview = {
+          row: row,
+          col: col,
+          width: cell.width,
+          height: cell.height,
+          isValid: canPlace(row, col, cell.width, cell.height, movingItemId),
+          isMoving: true
+        };
+        drawGridAndItems();
+      }
+    });
+    canvas.addEventListener('mouseup',()=>{
+      if(isDraggingCanvasItem && movingItemId){
+        const cell = getItemById(movingItemId);
+        if (cell && hoverPreview.isValid) {
+          moveItem(movingItemId, hoverPreview.row, hoverPreview.col);
+          showMessage(`Moved ${items[cell.type].displayName}!`);
+        } else if (cell) {
+          // If the drop was invalid, snap it back to its original position
+          moveItem(movingItemId, startMoveCoords.row, startMoveCoords.col);
+          showMessage(`Failed to move ${items[cell.type].displayName}: Area occupied or out of bounds!`, 2500);
+        }
+      }
+      isDraggingCanvasItem = false;
+      movingItemId = null;
+      hoverPreview = {row:-1,col:-1,width:0,height:0,isValid:false,isMoving:false};
+      drawGridAndItems();
+      canvas.classList.remove('moving-active');
+    });
+
+    // ===== Game functions =====
+    function calculateMetrics(){
+      let cost=0, happy=0; const seen=new Set();
+      for(let r=0;r<gridSize;r++) for(let c=0;c<gridSize;c++){
+        const cell=grid[r][c]; if(cell.type!=='empty' && !seen.has(cell.id)){ const def=items[cell.type]; cost+=def.cost; happy+=def.happiness; seen.add(cell.id);} }
+      document.getElementById('totalCost').textContent=cost; document.getElementById('totalHappiness').textContent=happy; showMessage('<i class="fas fa-check-circle"></i> Metrics updated!');
+    }
+
+    async function clearPark(){
+      const ok = await customConfirm('Are you sure you want to clear the entire park? This cannot be undone.');
+      if(ok){ initGrid(); selectedItemId=null; movingItemId=null; calculateMetrics(); drawGridAndItems(); showMessage('<i class="fas fa-trash-alt"></i> Park cleared!'); }
+    }
+
+    function exportParkImage(){
+      try { const dataURL = canvas.toDataURL('image/png'); const link=document.createElement('a'); link.href=dataURL; link.download='my-park-map.png'; document.body.appendChild(link); link.click(); document.body.removeChild(link); showMessage('<i class="fas fa-download"></i> Park map exported!'); }
+      catch(err){ console.error('Export failed:',err); showMessage('Export failed. If you opened the file directly (file://), please run it from a local server instead. For example: <code>python -m http.server</code> then visit http://localhost:8000',6000); }
+    }
+
+    function rotateSelectedItem(){
+      if(!selectedItemId){ showMessage('No item selected to rotate!'); return; }
+      const cell=getItemById(selectedItemId); if(!cell){ selectedItemId=null; drawGridAndItems(); showMessage('Selected item not found!'); return; }
+      const def=items[cell.type]; const oldW=cell.width, oldH=cell.height; if(oldW===oldH){ showMessage(`${def.displayName} is square and rotation has no visual effect.`); return; }
+      const newW=oldH, newH=oldW; const r0=cell.origin.row, c0=cell.origin.col; if(!canPlace(r0,c0,newW,newH,selectedItemId)){ showMessage(`Cannot rotate ${def.displayName}: Not enough space!`); return; }
+      removeItem(r0,c0,false); for(let r=r0;r<r0+newH;r++) for(let c=c0;c<c0+newW;c++) grid[r][c] = { type:cell.type, id:cell.id, origin:{row:r0,col:c0}, imgSrc:cell.imgSrc, width:newW, height:newH };
+      showMessage(`Rotated ${def.displayName}!`); drawGridAndItems(); calculateMetrics();
+    }
+
+    // ===== Assets Toolbar (no fetch; works with file:// and http) =====
+    function initializeImageAssets(){
+      const container = document.getElementById('imageBasedTools');
+      for(const key in items){
+        const item = items[key]; if(!item.imageFile) continue; // skip eraser
+
+        // Preload for canvas drawing
+        const img = new Image();
+        // If served over http(s), allow CORS-friendly export
+        if (location.protocol.startsWith('http')) img.crossOrigin = 'anonymous';
+        img.onload = () => { loadedImages[item.imageFile] = img; drawGridAndItems(); };
+        img.onerror = (e) => { console.error('Image load error for', item.imageFile, e); };
+        img.src = item.imageFile; // direct path next to HTML
+
+        // Build toolbar item
+        const tool = document.createElement('div');
+        tool.className = 'tool-item image-tool';
+        tool.setAttribute('data-tool', key);
+        tool.setAttribute('data-imgsrc', item.imageFile);
+        tool.setAttribute('draggable','true');
+        tool.innerHTML = `
+          <div class="tool-icon"><img src="${item.imageFile}" class="custom-image-preview" alt="${item.displayName}" /></div>
+          <div class="tool-info">
+            <div class="tool-name">${item.displayName}</div>
+            <div class="tool-cost">$${item.cost} • ${item.happiness>=0?'+':''}${item.happiness} Happiness</div>
+          </div>
+          <div class="size-indicator">${item.width}x${item.height}</div>`;
+        tool.addEventListener('dragstart',(e)=>globalHandleDragStart(e,key,item.imageFile));
+        container.appendChild(tool);
+      }
+    }
+
+    // ===== Bootstrap =====
+    document.addEventListener('DOMContentLoaded', () => {
+      initGrid(); drawGridAndItems(); calculateMetrics(); initializeImageAssets();
+    });
+  </script>
+</body>
+</html>
